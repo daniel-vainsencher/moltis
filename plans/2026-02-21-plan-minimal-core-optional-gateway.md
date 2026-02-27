@@ -201,13 +201,14 @@ agent command needs to replicate or extract the essential parts:
 - Memory context injection
 
 This is the most significant refactoring. Options:
-- **A**: Extract a `ChatEngine` from gateway that both gateway and CLI use
-- **B**: Duplicate the minimal path in the CLI (simpler, less clean)
-- **C**: Make gateway's chat service usable without HTTP (extract from axum)
 
-Option A is cleanest long-term. Create `moltis-engine` or put it in
-`moltis-agents` as a higher-level `AgentSession` that handles the full
-orchestration without any HTTP dependency.
+| Option | Notes |
+|--------|-------|
+| **A: Extract `moltis-chat` (or `moltis-engine`)** | Create a crate that both gateway and CLI use. Cleanest long-term. `LiveChatService` moves here; gateway becomes a thin HTTP/WS shell around it. |
+| **B: Duplicate the minimal path in CLI** | Simpler, less clean. Acceptable for a first cut; refactor later. |
+| **C: Make gateway usable without HTTP** | Extract from axum. Awkward and still pulls most gateway deps. |
+
+Option A is preferred. Option B is acceptable as a short-term step toward A.
 
 ---
 
@@ -343,3 +344,15 @@ moltis (cli)
 
 Phases 1-3 are mechanical Cargo.toml + cfg changes. Phase 4 is the real
 architecture work. Phases 5-6 can happen in parallel with phase 4.
+
+---
+
+## Verification
+
+1. `cargo build -p moltis --no-default-features --features headless` compiles,
+   produces a working binary, and `ldd` / `otool` shows no TLS/axum symbols
+2. `cargo build` (full) still compiles and all existing tests pass
+3. `cargo +nightly clippy --workspace --all-features` — no warnings
+4. Headless binary: `echo "What is 2+2?" | moltis agent` prints a response
+5. Full binary: existing gateway behaviour is completely unchanged
+6. Binary size delta matches estimates within ±15%
